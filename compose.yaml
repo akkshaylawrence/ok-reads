@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: okreads
+      POSTGRES_USER: okreads
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-okreads-local-only}
+    volumes:
+      # PostgreSQL 18 stores data under a major-version subdirectory here.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U okreads -d okreads"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${OKREADS_PORT:-9006}:3000"
+    environment:
+      DATABASE_URL: postgresql://okreads:${POSTGRES_PASSWORD:-okreads-local-only}@db:5432/okreads
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET to at least 32 random characters}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:9006}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
+      MEDIA_ROOT: /app/media
+    volumes:
+      - media_data:/app/media
+
+volumes:
+  postgres_data:
+  media_data:
