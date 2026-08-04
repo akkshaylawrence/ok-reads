@@ -5,7 +5,7 @@ import { deleteList, removeBookFromList } from "@/app/actions";
 import { BookCover } from "@/components/book-cover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { getListWithBooks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
