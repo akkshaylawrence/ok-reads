@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { BookPlus, LoaderCircle, Search } from "lucide-react";
-import { createBook } from "@/app/actions";
+import { useIsbnMetadata } from "@/hooks/use-book-metadata";
+import { useCreateBook } from "@/hooks/use-book-mutations";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -13,23 +14,30 @@ const empty: Fields = { title: "", subtitle: "", authors: "", isbn: "", publishe
 
 export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
   const [fields, setFields] = useState<Fields>({ ...empty, isbn: initialIsbn });
-  const [lookupPending, setLookupPending] = useState(false);
+  const [searchIsbn, setSearchIsbn] = useState(initialIsbn);
   const [lookupMessage, setLookupMessage] = useState("");
+
+  const metadataQuery = useIsbnMetadata(searchIsbn, {
+    enabled: Boolean(searchIsbn.trim()),
+  });
+
+  const createBookMutation = useCreateBook();
 
   function update(name: keyof Fields, value: string) { setFields((current) => ({ ...current, [name]: value })); }
 
-  async function lookup(targetIsbn?: string) {
-    const isbnToSearch = (targetIsbn ?? fields.isbn).trim();
-    if (!isbnToSearch) { setLookupMessage("Enter an ISBN first."); return; }
-    setLookupPending(true); setLookupMessage("");
-    try {
-      const response = await fetch(`/api/metadata/isbn/${encodeURIComponent(isbnToSearch)}`);
-      const data = await response.json();
-      if (!response.ok) {
-        setLookupMessage(data.error ?? "No metadata found.");
-        setLookupPending(false);
-        return;
-      }
+  function handleLookup(targetIsbn?: string) {
+    const query = (targetIsbn ?? fields.isbn).trim();
+    if (!query) {
+      setLookupMessage("Enter an ISBN first.");
+      return;
+    }
+    setLookupMessage("");
+    setSearchIsbn(query);
+  }
+
+  useEffect(() => {
+    if (metadataQuery.data) {
+      const data = metadataQuery.data;
       setFields((current) => ({
         ...current,
         title: data.title ?? "",
@@ -48,21 +56,27 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
       }));
       const sourceName = data.source === "google-books" ? "Google Books" : "Open Library";
       setLookupMessage(`Metadata found via ${sourceName}. Review and correct anything before saving.`);
-    } catch {
-      setLookupMessage("Failed to lookup metadata.");
-    } finally {
-      setLookupPending(false);
     }
-  }
+  }, [metadataQuery.data]);
 
   useEffect(() => {
-    if (initialIsbn) {
-      lookup(initialIsbn);
+    if (metadataQuery.error) {
+      setLookupMessage((metadataQuery.error as Error).message ?? "No metadata found.");
     }
-  }, [initialIsbn]);
+  }, [metadataQuery.error]);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    createBookMutation.mutate(formData, {
+      onError: (err) => {
+        setLookupMessage(err.message ?? "Failed to add book.");
+      },
+    });
+  }
 
   return (
-    <form action={createBook} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-8">
       <section className="rounded-xl border bg-card p-5 sm:p-6">
         <div className="mb-5">
           <h2 className="text-lg font-medium tracking-tight">Look up an edition</h2>
@@ -77,14 +91,14 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                lookup(fields.isbn);
+                handleLookup(fields.isbn);
               }
             }}
             placeholder="9780141439518"
             className="font-mono"
           />
-          <Button type="button" variant="secondary" onClick={() => lookup(fields.isbn)} disabled={lookupPending}>
-            {lookupPending ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />} Look up ISBN
+          <Button type="button" variant="secondary" onClick={() => handleLookup(fields.isbn)} disabled={metadataQuery.isFetching}>
+            {metadataQuery.isFetching ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />} Look up ISBN
           </Button>
         </div>
         {lookupMessage && <p className="mt-3 text-sm text-muted-foreground" role="status">{lookupMessage}</p>}
@@ -125,7 +139,9 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
       </section>
 
       <div className="flex justify-end">
-        <Button type="submit" size="lg"><BookPlus className="size-4" /> Add to library</Button>
+        <Button type="submit" size="lg" disabled={createBookMutation.isPending}>
+          {createBookMutation.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <BookPlus className="size-4" />} Add to library
+        </Button>
       </div>
     </form>
   );
@@ -140,4 +156,3 @@ function Field({ label, name, value, onChange, hint, required, type = "text" }: 
     </div>
   );
 }
-

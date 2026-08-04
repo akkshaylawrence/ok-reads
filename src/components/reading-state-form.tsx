@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
-import { updateReadingState } from "@/app/actions";
+import { useUpdateReadingState } from "@/hooks/use-book-mutations";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -43,7 +43,8 @@ export function ReadingStateForm({
   const [status, setStatus] = useState(initialStatus);
   const [startedAt, setStartedAt] = useState(initialStartedAt ?? "");
   const [finishedAt, setFinishedAt] = useState(initialFinishedAt ?? "");
-  const [isPending, startTransition] = useTransition();
+
+  const updateMutation = useUpdateReadingState();
 
   const handleStatusChange = (newStatus: string) => {
     setStatus(newStatus);
@@ -59,14 +60,17 @@ export function ReadingStateForm({
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    startTransition(async () => {
-      try {
-        await updateReadingState(userBookId, formData);
-        toast.success("Reading state saved!");
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to save reading state");
+    updateMutation.mutate(
+      { userBookId, formData },
+      {
+        onSuccess: () => {
+          toast.success("Reading state saved!");
+        },
+        onError: (err) => {
+          toast.error(err.message ?? "Failed to save reading state");
+        },
       }
-    });
+    );
   };
 
   return (
@@ -133,8 +137,8 @@ export function ReadingStateForm({
         <Textarea id="review" name="review" defaultValue={initialReview ?? ""} placeholder="What stayed with you?" />
       </div>
 
-      <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? (
+      <Button type="submit" className="w-full" disabled={updateMutation.isPending}>
+        {updateMutation.isPending ? (
           <>
             <LoaderCircle className="size-4 animate-spin" /> Saving…
           </>
