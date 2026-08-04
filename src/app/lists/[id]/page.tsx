@@ -10,7 +10,7 @@ import { getListWithBooks } from "@/lib/lists";
 import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-const statusLabels: Record<string, string> = { want_to_read: "Want to read", reading: "Reading", read: "Read", paused: "Paused", dnf: "Did not finish" };
+const statusLabels: Record<string, string> = { want_to_read: "Want to read", reading: "Reading", read: "Finished", paused: "Paused", dnf: "Did not finish" };
 
 export default async function ListDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();

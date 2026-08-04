@@ -113,7 +113,7 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
             <select id="status" name="status" defaultValue="want_to_read" className="h-10 w-full rounded-md border bg-background px-3 text-sm">
               <option value="want_to_read">Want to read</option>
               <option value="reading">Reading</option>
-              <option value="read">Read</option>
+              <option value="read">Finished</option>
               <option value="paused">Paused</option>
               <option value="dnf">Did not finish</option>
             </select>

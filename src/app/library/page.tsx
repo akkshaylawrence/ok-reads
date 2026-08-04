@@ -13,7 +13,7 @@ import { requireUser } from "@/lib/session";
 export const metadata = { title: "Library" };
 export const dynamic = "force-dynamic";
 
-const statusLabels: Record<string, string> = { want_to_read: "Want to read", reading: "Reading", read: "Read", paused: "Paused", dnf: "Did not finish" };
+const statusLabels: Record<string, string> = { want_to_read: "Want to read", reading: "Reading", read: "Finished", paused: "Paused", dnf: "Did not finish" };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const user = await requireUser(); const filters = await searchParams;
