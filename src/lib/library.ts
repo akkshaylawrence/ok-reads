@@ -51,3 +51,9 @@ export async function getLibraryStats(userId: string) {
   }).from(userBooks).innerJoin(books, eq(userBooks.bookId, books.id)).where(eq(userBooks.userId, userId));
   return stats;
 }
+
+export function validateBookOwnership(sessionUserId: string, ownerUserId: string): boolean {
+  if (!sessionUserId || !ownerUserId) return false;
+  return sessionUserId === ownerUserId;
+}
+

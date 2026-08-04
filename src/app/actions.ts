@@ -115,6 +115,13 @@ export async function updateReadingState(userBookId: string, formData: FormData)
   revalidatePath("/library"); revalidatePath(`/library/${userBookId}`);
 }
 
+export async function deleteUserBook(userBookId: string) {
+  const owner = await requireUser();
+  await db.delete(userBooks).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id)));
+  revalidatePath("/library");
+  redirect("/library");
+}
+
 export async function logProgress(userBookId: string, formData: FormData) {
   const owner = await requireUser();
   const unit = z.enum(["pages", "percent"]).parse(formData.get("unit"));
