@@ -29,20 +29,45 @@ export function calculateAchievements(facts: AchievementFacts): string[] {
   return awards;
 }
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 export function computeReadingDates(
   status: string,
   requested: { reqStartedAt?: string | null; reqFinishedAt?: string | null },
   existing: { startedAt?: string | null; finishedAt?: string | null },
   today = new Date().toISOString().slice(0, 10)
 ): { startedAt: string | null; finishedAt: string | null } {
-  let startedAt = requested.reqStartedAt ? requested.reqStartedAt : (existing.startedAt ?? null);
-  let finishedAt = requested.reqFinishedAt ? requested.reqFinishedAt : (existing.finishedAt ?? null);
+  let startedAt: string | null;
+  if (requested.reqStartedAt == null) {
+    startedAt = existing.startedAt ?? null;
+  } else if (!requested.reqStartedAt.trim()) {
+    startedAt = null;
+  } else {
+    const trimmed = requested.reqStartedAt.trim();
+    if (!DATE_REGEX.test(trimmed)) throw new Error("Invalid start date format. Expected YYYY-MM-DD.");
+    startedAt = trimmed;
+  }
+
+  let finishedAt: string | null;
+  if (requested.reqFinishedAt == null) {
+    finishedAt = existing.finishedAt ?? null;
+  } else if (!requested.reqFinishedAt.trim()) {
+    finishedAt = null;
+  } else {
+    const trimmed = requested.reqFinishedAt.trim();
+    if (!DATE_REGEX.test(trimmed)) throw new Error("Invalid finish date format. Expected YYYY-MM-DD.");
+    finishedAt = trimmed;
+  }
 
   if (status === "reading") {
     if (!startedAt) startedAt = today;
   } else if (status === "read") {
     if (!startedAt) startedAt = existing.startedAt ?? today;
     if (!finishedAt) finishedAt = today;
+  }
+
+  if (startedAt && finishedAt && startedAt > finishedAt) {
+    throw new Error("Start date cannot be after finish date.");
   }
 
   return { startedAt, finishedAt };

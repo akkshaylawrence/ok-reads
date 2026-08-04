@@ -102,13 +102,21 @@ export async function lookupBookMetadata(input: string): Promise<BookMetadata | 
     }
   }
 
-  // 2. Try Open Library general query fallback
+  // 2. Try Open Library general query fallback (only accept if returned doc contains requested ISBN)
   try {
     const payload = (await fetchJson(
       `https://openlibrary.org/search.json?q=${encodeURIComponent(searchIsbns[0])}&limit=1&fields=key,title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,language,isbn,subject,cover_i`
     )) as { docs?: OpenLibraryDoc[] };
-    const normalized = payload.docs?.[0] && normalizeOpenLibrary(payload.docs[0], validation.isbn);
-    if (normalized) return normalized;
+    if (payload.docs?.[0]) {
+      const docIsbns = Array.isArray(payload.docs[0].isbn) ? payload.docs[0].isbn.filter((v): v is string => typeof v === "string") : [];
+      const matchesSearchIsbn = searchIsbns.some((targetIsbn) =>
+        docIsbns.some((docIsbn) => docIsbn.replace(/\D/g, "") === targetIsbn.replace(/\D/g, ""))
+      );
+      if (matchesSearchIsbn) {
+        const normalized = normalizeOpenLibrary(payload.docs[0], validation.isbn);
+        if (normalized) return normalized;
+      }
+    }
   } catch {
     /* Fallthrough to Google Books */
   }

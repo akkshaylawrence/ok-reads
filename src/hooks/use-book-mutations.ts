@@ -1,15 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { createBook, updateReadingState, deleteUserBook, logProgress } from "@/app/actions";
 
 export function useCreateBook() {
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   return useMutation({
     mutationFn: async (formData: FormData) => {
       return createBook(formData);
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["library"] });
+      if (res?.userBookId) {
+        router.push(`/library/${res.userBookId}`);
+      }
     },
   });
 }

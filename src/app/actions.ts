@@ -63,6 +63,7 @@ export async function createBook(formData: FormData) {
     ].filter((c): c is NonNullable<typeof c> => c !== null);
     let [book] = isbnConditions.length ? await tx.select().from(books).where(or(...isbnConditions)).limit(1) : [];
 
+    const isNewBook = !book;
     if (!book) [book] = await tx.insert(books).values({
       title: values.title, subtitle: optional(values.subtitle), isbn10, isbn13, publisher: optional(values.publisher),
       publishedDate: values.publishedDate || null, pageCount: values.pageCount === "" ? null : values.pageCount,
@@ -70,23 +71,25 @@ export async function createBook(formData: FormData) {
       metadataSource: optional(values.metadataSource), sourceId: optional(values.sourceId),
     }).returning();
 
-    for (const [position, name] of values.authors.split(",").map((v) => v.trim()).filter(Boolean).entries()) {
-      const normalizedName = name.toLocaleLowerCase();
-      await tx.insert(authors).values({ name, normalizedName }).onConflictDoNothing({ target: authors.normalizedName });
-      const [author] = await tx.select().from(authors).where(eq(authors.normalizedName, normalizedName)).limit(1);
-      if (author) await tx.insert(bookAuthors).values({ bookId: book.id, authorId: author.id, position }).onConflictDoNothing();
-    }
-    for (const name of values.genres.split(",").map((v) => v.trim()).filter(Boolean)) {
-      const normalizedName = name.toLocaleLowerCase();
-      await tx.insert(genres).values({ name, normalizedName }).onConflictDoNothing({ target: genres.normalizedName });
-      const [genre] = await tx.select().from(genres).where(eq(genres.normalizedName, normalizedName)).limit(1);
-      if (genre) await tx.insert(bookGenres).values({ bookId: book.id, genreId: genre.id }).onConflictDoNothing();
+    if (isNewBook) {
+      for (const [position, name] of values.authors.split(",").map((v) => v.trim()).filter(Boolean).entries()) {
+        const normalizedName = name.toLocaleLowerCase();
+        await tx.insert(authors).values({ name, normalizedName }).onConflictDoNothing({ target: authors.normalizedName });
+        const [author] = await tx.select().from(authors).where(eq(authors.normalizedName, normalizedName)).limit(1);
+        if (author) await tx.insert(bookAuthors).values({ bookId: book.id, authorId: author.id, position }).onConflictDoNothing();
+      }
+      for (const name of values.genres.split(",").map((v) => v.trim()).filter(Boolean)) {
+        const normalizedName = name.toLocaleLowerCase();
+        await tx.insert(genres).values({ name, normalizedName }).onConflictDoNothing({ target: genres.normalizedName });
+        const [genre] = await tx.select().from(genres).where(eq(genres.normalizedName, normalizedName)).limit(1);
+        if (genre) await tx.insert(bookGenres).values({ bookId: book.id, genreId: genre.id }).onConflictDoNothing();
+      }
     }
     const [userBook] = await tx.insert(userBooks).values({ userId: owner.id, bookId: book.id, status: values.status }).onConflictDoUpdate({ target: [userBooks.userId, userBooks.bookId], set: { status: values.status, updatedAt: new Date() } }).returning();
     return userBook.id;
   });
   revalidatePath("/library");
-  redirect(`/library/${userBookId}`);
+  return { userBookId };
 }
 
 export async function updateReadingState(userBookId: string, formData: FormData) {
@@ -94,14 +97,15 @@ export async function updateReadingState(userBookId: string, formData: FormData)
   const status = statusSchema.parse(formData.get("status"));
   const rawRating = String(formData.get("rating") ?? "");
   const rating = rawRating ? normalizeRating(Number(rawRating)) : null;
-  const review = String(formData.get("review") ?? "").trim() || null;
+  const rawReview = String(formData.get("review") ?? "").trim();
+  const review = z.string().max(10_000).parse(rawReview) || null;
 
   const [existing] = await db.select({ startedAt: userBooks.startedAt, finishedAt: userBooks.finishedAt })
     .from(userBooks).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id))).limit(1);
   if (!existing) throw new Error("Book not found");
 
-  const reqStartedAt = formData.get("startedAt") ? String(formData.get("startedAt")).trim() : null;
-  const reqFinishedAt = formData.get("finishedAt") ? String(formData.get("finishedAt")).trim() : null;
+  const reqStartedAt = formData.has("startedAt") ? String(formData.get("startedAt")) : undefined;
+  const reqFinishedAt = formData.has("finishedAt") ? String(formData.get("finishedAt")) : undefined;
 
   const { startedAt, finishedAt } = computeReadingDates(
     status,
@@ -127,9 +131,10 @@ export async function logProgress(userBookId: string, formData: FormData) {
   const unit = z.enum(["pages", "percent"]).parse(formData.get("unit"));
   const value = z.coerce.number().int().min(0).parse(formData.get("value"));
   if (unit === "percent" && value > 100) throw new Error("Percentage cannot exceed 100.");
+  const note = z.string().max(2000).parse(String(formData.get("note") ?? "").trim()) || null;
   const [owned] = await db.select({ id: userBooks.id }).from(userBooks).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id))).limit(1);
   if (!owned) throw new Error("Book not found.");
-  await db.insert(progressLogs).values({ userId: owner.id, userBookId, unit, value, note: String(formData.get("note") ?? "").trim() || null });
+  await db.insert(progressLogs).values({ userId: owner.id, userBookId, unit, value, note });
   await db.update(userBooks).set({ updatedAt: new Date() }).where(eq(userBooks.id, userBookId));
   revalidatePath("/library"); revalidatePath(`/library/${userBookId}`);
 }
@@ -140,6 +145,7 @@ export async function upsertGoal(formData: FormData) {
   const targetBooks = z.coerce.number().int().min(1).max(1000).parse(formData.get("targetBooks"));
   await db.insert(readingGoals).values({ userId: owner.id, year, targetBooks }).onConflictDoUpdate({ target: [readingGoals.userId, readingGoals.year], set: { targetBooks, updatedAt: new Date() } });
   revalidatePath("/library");
+  revalidatePath("/profile");
 }
 
 export async function createList(formData: FormData) {

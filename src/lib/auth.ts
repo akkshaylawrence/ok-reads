@@ -27,8 +27,11 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (newUser) => {
-          const [{ total }] = await db.select({ total: count() }).from(user);
-          return { data: { ...newUser, role: total === 0 ? "admin" : "member" } };
+          const role = await db.transaction(async (tx) => {
+            const [{ total }] = await tx.select({ total: count() }).from(user);
+            return total === 0 ? "admin" : "member";
+          });
+          return { data: { ...newUser, role } };
         },
       },
     },
@@ -42,7 +45,7 @@ export const auth = betterAuth({
       const email = typeof ctx.body?.email === "string" ? ctx.body.email.toLowerCase() : "";
       if (!token || !email) throw new APIError("FORBIDDEN", { message: "A valid invitation is required." });
       const [invite] = await db.select().from(invitations).where(eq(invitations.tokenHash, hashToken(token))).limit(1);
-      if (!invite || invite.email.toLowerCase() !== email || invite.usedAt || invite.expiresAt <= new Date()) {
+      if (!invite || invite.kind !== "signup" || invite.email.toLowerCase() !== email || invite.usedAt || invite.expiresAt <= new Date()) {
         throw new APIError("FORBIDDEN", { message: "This invitation is invalid or has expired." });
       }
     }),
@@ -62,9 +65,9 @@ export async function hasUsers() {
 }
 
 export async function getValidInvitation(token: string) {
-  const [invite] = await db.select({ email: invitations.email, expiresAt: invitations.expiresAt, usedAt: invitations.usedAt })
+  const [invite] = await db.select({ email: invitations.email, expiresAt: invitations.expiresAt, usedAt: invitations.usedAt, kind: invitations.kind })
     .from(invitations)
     .where(eq(invitations.tokenHash, hashToken(token)))
     .limit(1);
-  return invite && !invite.usedAt && invite.expiresAt > new Date() ? invite : null;
+  return invite && invite.kind === "signup" && !invite.usedAt && invite.expiresAt > new Date() ? invite : null;
 }

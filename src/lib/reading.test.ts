@@ -49,6 +49,19 @@ describe("reading calculations", () => {
       expect(dates.finishedAt).toBe(today);
       expect(dates.startedAt).toBe("2026-01-01");
     });
+    it("allows explicitly clearing startedAt and finishedAt dates when empty string is provided", () => {
+      const dates = computeReadingDates("want_to_read", { reqStartedAt: "", reqFinishedAt: "" }, { startedAt: "2026-01-01", finishedAt: "2026-02-01" }, today);
+      expect(dates.startedAt).toBeNull();
+      expect(dates.finishedAt).toBeNull();
+    });
+
+    it("throws error when startedAt is after finishedAt", () => {
+      expect(() => computeReadingDates("read", { reqStartedAt: "2026-08-10", reqFinishedAt: "2026-08-01" }, {}, today)).toThrow("Start date cannot be after finish date.");
+    });
+
+    it("throws error when invalid date format is provided", () => {
+      expect(() => computeReadingDates("reading", { reqStartedAt: "invalid-date" }, {}, today)).toThrow("Invalid start date format. Expected YYYY-MM-DD.");
+    });
   });
 });
 

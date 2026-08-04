@@ -35,8 +35,26 @@ export async function getLibrary(userId: string, filters: { query?: string; stat
 }
 
 export async function getLibraryBook(userId: string, userBookId: string) {
-  const rows = await getLibrary(userId);
-  const item = rows.find((row) => row.id === userBookId);
+  const [item] = await db.select({
+    id: userBooks.id,
+    bookId: books.id,
+    title: books.title,
+    subtitle: books.subtitle,
+    isbn13: books.isbn13,
+    publisher: books.publisher,
+    pageCount: books.pageCount,
+    coverPath: books.coverPath,
+    status: userBooks.status,
+    rating: userBooks.rating,
+    review: userBooks.review,
+    startedAt: userBooks.startedAt,
+    finishedAt: userBooks.finishedAt,
+    updatedAt: userBooks.updatedAt,
+    authors: sql<string[]>`coalesce((select array_agg(a.name order by ba.position) from book_authors ba join authors a on a.id = ba.author_id where ba.book_id = ${books.id}), '{}')`,
+    progressValue: sql<number | null>`(select pl.value from progress_logs pl where pl.user_book_id = ${userBooks.id} and pl.user_id = ${userId} order by pl.logged_at desc limit 1)`,
+    progressUnit: sql<"pages" | "percent" | null>`(select pl.unit from progress_logs pl where pl.user_book_id = ${userBooks.id} and pl.user_id = ${userId} order by pl.logged_at desc limit 1)`,
+  }).from(userBooks).innerJoin(books, eq(userBooks.bookId, books.id)).where(and(eq(userBooks.userId, userId), eq(userBooks.id, userBookId))).limit(1);
+
   if (!item) return null;
   const progress = await db.select().from(progressLogs).where(and(eq(progressLogs.userId, userId), eq(progressLogs.userBookId, userBookId))).orderBy(desc(progressLogs.loggedAt));
   return { ...item, progress };
