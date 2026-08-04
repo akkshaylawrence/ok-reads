@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDate, normalizeGoogleBooks, normalizeOpenLibrary } from "./metadata";
+import { lookupBookMetadata, normalizeDate, normalizeGoogleBooks, normalizeOpenLibrary } from "./metadata";
 
 describe("metadata normalization", () => {
   it("normalizes Open Library and limits noisy subjects", () => {
@@ -22,5 +22,9 @@ describe("metadata normalization", () => {
     expect(normalizeDate("invalid")).toBeUndefined();
     expect(normalizeDate("")).toBeUndefined();
   });
+  it("throws error for invalid ISBN input", async () => {
+    await expect(lookupBookMetadata("invalid-isbn")).rejects.toThrow("Enter a valid ISBN-10 or ISBN-13.");
+  });
 });
+
 

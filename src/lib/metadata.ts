@@ -84,14 +84,55 @@ async function fetchJson(url: string, timeoutMs = 5000): Promise<unknown> {
 export async function lookupBookMetadata(input: string): Promise<BookMetadata | null> {
   const validation = validateIsbn(input);
   if (!validation.valid) throw new Error(validation.message);
+
+  const isbn10 = validation.kind === "isbn10" ? validation.isbn : undefined;
+  const isbn13 = validation.kind === "isbn13" ? validation.isbn : (isbn10To13(validation.isbn) ?? undefined);
+  const searchIsbns = Array.from(new Set([validation.isbn, isbn13, isbn10].filter((v): v is string => Boolean(v))));
+
+  // 1. Try Open Library with primary and alternative ISBNs
+  for (const isbn of searchIsbns) {
+    try {
+      const payload = (await fetchJson(
+        `https://openlibrary.org/search.json?isbn=${isbn}&limit=1&fields=key,title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,language,isbn,subject,cover_i`
+      )) as { docs?: OpenLibraryDoc[] };
+      const normalized = payload.docs?.[0] && normalizeOpenLibrary(payload.docs[0], validation.isbn);
+      if (normalized) return normalized;
+    } catch {
+      /* Fallthrough to next lookup strategy */
+    }
+  }
+
+  // 2. Try Open Library general query fallback
   try {
-    const payload = await fetchJson(`https://openlibrary.org/search.json?isbn=${validation.isbn}&limit=1&fields=key,title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,language,isbn,subject,cover_i`) as { docs?: OpenLibraryDoc[] };
+    const payload = (await fetchJson(
+      `https://openlibrary.org/search.json?q=${encodeURIComponent(searchIsbns[0])}&limit=1&fields=key,title,subtitle,author_name,publisher,first_publish_year,number_of_pages_median,language,isbn,subject,cover_i`
+    )) as { docs?: OpenLibraryDoc[] };
     const normalized = payload.docs?.[0] && normalizeOpenLibrary(payload.docs[0], validation.isbn);
     if (normalized) return normalized;
-  } catch { /* Optional provider failure falls through to Google Books. */ }
-  if (!process.env.GOOGLE_BOOKS_API_KEY) return null;
-  try {
-    const payload = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${validation.isbn}&maxResults=1&key=${encodeURIComponent(process.env.GOOGLE_BOOKS_API_KEY)}`) as { items?: Record<string, unknown>[] };
-    return payload.items?.[0] ? normalizeGoogleBooks(payload.items[0], validation.isbn) : null;
-  } catch { return null; }
+  } catch {
+    /* Fallthrough to Google Books */
+  }
+
+  // 3. Fallback to Google Books API if API key is present
+  const googleApiKey = process.env["GOOGLE_BOOKS_API_KEY"]?.trim();
+  if (googleApiKey) {
+    try {
+      const apiKey = encodeURIComponent(googleApiKey);
+      for (const isbn of searchIsbns) {
+        const payload = (await fetchJson(
+          `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1&key=${apiKey}`
+        )) as { items?: Record<string, unknown>[] };
+        if (payload.items?.[0]) {
+          const normalized = normalizeGoogleBooks(payload.items[0], validation.isbn);
+          if (normalized) return normalized;
+        }
+      }
+    } catch {
+      /* Suppress provider rate limit / API errors */
+    }
+  }
+
+
+  return null;
 }
+
