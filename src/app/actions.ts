@@ -146,8 +146,25 @@ export async function createList(formData: FormData) {
   const owner = await requireUser();
   const name = z.string().trim().min(1).max(100).parse(formData.get("name"));
   const description = z.string().trim().max(1000).parse(formData.get("description") ?? "") || null;
+  const [existing] = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.userId, owner.id), eq(lists.name, name))).limit(1);
+  if (existing) throw new Error("A list with this name already exists.");
   await db.insert(lists).values({ userId: owner.id, name, description });
   revalidatePath("/lists");
+}
+
+export async function deleteList(listId: string) {
+  const owner = await requireUser();
+  await db.delete(lists).where(and(eq(lists.id, listId), eq(lists.userId, owner.id)));
+  revalidatePath("/lists");
+  redirect("/lists");
+}
+
+export async function removeBookFromList(listId: string, userBookId: string) {
+  const owner = await requireUser();
+  const [ownedList] = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.id, listId), eq(lists.userId, owner.id))).limit(1);
+  if (!ownedList) throw new Error("List not found.");
+  await db.delete(listEntries).where(and(eq(listEntries.listId, listId), eq(listEntries.userBookId, userBookId)));
+  revalidatePath("/lists"); revalidatePath(`/lists/${listId}`); revalidatePath(`/library/${userBookId}`);
 }
 
 export async function addBookToList(userBookId: string, formData: FormData) {
@@ -157,7 +174,7 @@ export async function addBookToList(userBookId: string, formData: FormData) {
   const [ownedBook] = await db.select({ id: userBooks.id }).from(userBooks).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id))).limit(1);
   if (!ownedList || !ownedBook) throw new Error("List or book not found.");
   await db.insert(listEntries).values({ listId, userBookId }).onConflictDoNothing();
-  revalidatePath("/lists"); revalidatePath(`/library/${userBookId}`);
+  revalidatePath("/lists"); revalidatePath(`/lists/${listId}`); revalidatePath(`/library/${userBookId}`);
 }
 
 export async function createInvitation(formData: FormData) {
