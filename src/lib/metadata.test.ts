@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeGoogleBooks, normalizeOpenLibrary } from "./metadata";
+import { normalizeDate, normalizeGoogleBooks, normalizeOpenLibrary } from "./metadata";
 
 describe("metadata normalization", () => {
   it("normalizes Open Library and limits noisy subjects", () => {
@@ -15,4 +15,12 @@ describe("metadata normalization", () => {
     expect(normalizeOpenLibrary({ author_name: ["Nobody"] }, "9780807083697")).toBeNull();
     expect(normalizeGoogleBooks({ id: "bad" }, "9780807083697")).toBeNull();
   });
+  it("normalizes various date formats correctly with normalizeDate", () => {
+    expect(normalizeDate("1998")).toBe("1998-01-01");
+    expect(normalizeDate("1998-05")).toBe("1998-05-01");
+    expect(normalizeDate("1998-05-12")).toBe("1998-05-12");
+    expect(normalizeDate("invalid")).toBeUndefined();
+    expect(normalizeDate("")).toBeUndefined();
+  });
 });
+

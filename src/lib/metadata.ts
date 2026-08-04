@@ -69,7 +69,7 @@ export function normalizeGoogleBooks(item: Record<string, unknown>, requestedIsb
   };
 }
 
-function normalizeDate(value: string) {
+export function normalizeDate(value: string) {
   if (/^\d{4}$/.test(value)) return `${value}-01-01`;
   if (/^\d{4}-\d{2}$/.test(value)) return `${value}-01`;
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;

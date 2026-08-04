@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +8,8 @@ import { db } from "@/db";
 import { authors, bookAuthors, bookGenres, books, genres, invitations, listEntries, lists, progressLogs, readingGoals, userBooks } from "@/db/schema";
 import { cacheCover } from "@/lib/covers";
 import { createInvitationToken, hashToken } from "@/lib/invitations";
-import { validateIsbn } from "@/lib/isbn";
+import { isbn10To13, validateIsbn } from "@/lib/isbn";
+import { normalizeDate } from "@/lib/metadata";
 import { normalizeRating } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 
@@ -35,25 +36,40 @@ function optional(value: string | undefined) { return value?.trim() || null; }
 
 export async function createBook(formData: FormData) {
   const owner = await requireUser();
-  const parsed = bookFormSchema.safeParse(Object.fromEntries(formData));
+  const rawData = Object.fromEntries(formData);
+  if (typeof rawData.publishedDate === "string" && rawData.publishedDate.trim()) {
+    rawData.publishedDate = normalizeDate(rawData.publishedDate.trim()) ?? rawData.publishedDate;
+  }
+  const parsed = bookFormSchema.safeParse(rawData);
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid book details");
   const values = parsed.data;
   let isbn10: string | null = null; let isbn13: string | null = null;
   if (values.isbn) {
     const validation = validateIsbn(values.isbn);
     if (!validation.valid) throw new Error(validation.message);
-    if (validation.kind === "isbn10") isbn10 = validation.isbn; else isbn13 = validation.isbn;
+    if (validation.kind === "isbn10") {
+      isbn10 = validation.isbn;
+      isbn13 = isbn10To13(validation.isbn);
+    } else {
+      isbn13 = validation.isbn;
+    }
   }
   const coverPath = await cacheCover(values.coverUrl || undefined);
 
   const userBookId = await db.transaction(async (tx) => {
-    let [book] = isbn13 ? await tx.select().from(books).where(eq(books.isbn13, isbn13)).limit(1) : isbn10 ? await tx.select().from(books).where(eq(books.isbn10, isbn10)).limit(1) : [];
+    const isbnConditions = [
+      isbn13 ? eq(books.isbn13, isbn13) : null,
+      isbn10 ? eq(books.isbn10, isbn10) : null,
+    ].filter((c): c is NonNullable<typeof c> => c !== null);
+    let [book] = isbnConditions.length ? await tx.select().from(books).where(or(...isbnConditions)).limit(1) : [];
+
     if (!book) [book] = await tx.insert(books).values({
       title: values.title, subtitle: optional(values.subtitle), isbn10, isbn13, publisher: optional(values.publisher),
       publishedDate: values.publishedDate || null, pageCount: values.pageCount === "" ? null : values.pageCount,
       description: optional(values.description), language: optional(values.language), coverPath,
       metadataSource: optional(values.metadataSource), sourceId: optional(values.sourceId),
     }).returning();
+
     for (const [position, name] of values.authors.split(",").map((v) => v.trim()).filter(Boolean).entries()) {
       const normalizedName = name.toLocaleLowerCase();
       await tx.insert(authors).values({ name, normalizedName }).onConflictDoNothing({ target: authors.normalizedName });
@@ -66,7 +82,7 @@ export async function createBook(formData: FormData) {
       const [genre] = await tx.select().from(genres).where(eq(genres.normalizedName, normalizedName)).limit(1);
       if (genre) await tx.insert(bookGenres).values({ bookId: book.id, genreId: genre.id }).onConflictDoNothing();
     }
-    const [userBook] = await tx.insert(userBooks).values({ userId: owner.id, bookId: book.id, status: values.status }).onConflictDoUpdate({ target: [userBooks.userId, userBooks.bookId], set: { updatedAt: new Date() } }).returning();
+    const [userBook] = await tx.insert(userBooks).values({ userId: owner.id, bookId: book.id, status: values.status }).onConflictDoUpdate({ target: [userBooks.userId, userBooks.bookId], set: { status: values.status, updatedAt: new Date() } }).returning();
     return userBook.id;
   });
   revalidatePath("/library");
