@@ -7,3 +7,8 @@ coverage
 playwright-report
 test-results
 *.log
+docs
+e2e
+.code-review-graph
+tsconfig.tsbuildinfo
+.github

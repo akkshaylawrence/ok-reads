@@ -25,6 +25,7 @@
     "better-auth": "1.6.25",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "dotenv": "17.4.2",
     "drizzle-orm": "0.45.2",
     "geist": "1.7.2",
     "lucide-react": "1.28.0",
@@ -35,6 +36,7 @@
     "react-dom": "^19.2.8",
     "sonner": "^2.0.7",
     "tailwind-merge": "3.6.0",
+    "tsx": "4.23.5",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -48,13 +50,12 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "@vitejs/plugin-react": "6.0.5",
-    "dotenv": "17.4.2",
     "drizzle-kit": "0.31.10",
+    "esbuild": "^0.28.1",
     "eslint": "9.39.2",
     "eslint-config-next": "16.2.12",
     "jsdom": "30.0.1",
     "tailwindcss": "4.3.3",
-    "tsx": "4.23.5",
     "typescript": "5.9.3",
     "vitest": "4.1.10"
   }

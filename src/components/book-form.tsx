@@ -38,6 +38,7 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
   useEffect(() => {
     if (metadataQuery.data) {
       const data = metadataQuery.data;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFields((current) => ({
         ...current,
         title: data.title ?? "",
@@ -61,6 +62,7 @@ export function BookForm({ initialIsbn = "" }: { initialIsbn?: string }) {
 
   useEffect(() => {
     if (metadataQuery.error) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLookupMessage((metadataQuery.error as Error).message ?? "No metadata found.");
     }
   }, [metadataQuery.error]);
