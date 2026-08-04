@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateAchievements, goalProgress, normalizeRating, progressPercent } from "./reading";
+import { calculateAchievements, computeReadingDates, goalProgress, normalizeRating, progressPercent } from "./reading";
 
 describe("reading calculations", () => {
   it("calculates and clamps progress", () => {
@@ -19,4 +19,36 @@ describe("reading calculations", () => {
   it("awards achievements at exact thresholds", () => {
     expect(calculateAchievements({ completedBooks: 10, reviewedBooks: 5, listsCreated: 3, goalAchieved: true })).toEqual(["first-finish", "ten-books", "critic", "curator", "goal-getter"]);
   });
+
+  describe("computeReadingDates", () => {
+    const today = "2026-08-04";
+
+    it("preserves existing startedAt date when updating a reading book without specifying a new date", () => {
+      const dates = computeReadingDates("reading", { reqStartedAt: null, reqFinishedAt: null }, { startedAt: "2026-01-01", finishedAt: null }, today);
+      expect(dates.startedAt).toBe("2026-01-01");
+    });
+
+    it("sets startedAt to today when transitioning to reading for the first time", () => {
+      const dates = computeReadingDates("reading", { reqStartedAt: null, reqFinishedAt: null }, { startedAt: null, finishedAt: null }, today);
+      expect(dates.startedAt).toBe(today);
+    });
+
+    it("uses explicitly provided startedAt date", () => {
+      const dates = computeReadingDates("reading", { reqStartedAt: "2026-07-15", reqFinishedAt: null }, { startedAt: "2026-01-01", finishedAt: null }, today);
+      expect(dates.startedAt).toBe("2026-07-15");
+    });
+
+    it("preserves existing finishedAt date when updating a read book", () => {
+      const dates = computeReadingDates("read", { reqStartedAt: null, reqFinishedAt: null }, { startedAt: "2026-01-01", finishedAt: "2026-02-15" }, today);
+      expect(dates.finishedAt).toBe("2026-02-15");
+      expect(dates.startedAt).toBe("2026-01-01");
+    });
+
+    it("sets finishedAt to today when transitioning to read for the first time", () => {
+      const dates = computeReadingDates("read", { reqStartedAt: null, reqFinishedAt: null }, { startedAt: "2026-01-01", finishedAt: null }, today);
+      expect(dates.finishedAt).toBe(today);
+      expect(dates.startedAt).toBe("2026-01-01");
+    });
+  });
 });
+

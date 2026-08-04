@@ -28,3 +28,23 @@ export function calculateAchievements(facts: AchievementFacts): string[] {
   if (facts.goalAchieved) awards.push("goal-getter");
   return awards;
 }
+
+export function computeReadingDates(
+  status: string,
+  requested: { reqStartedAt?: string | null; reqFinishedAt?: string | null },
+  existing: { startedAt?: string | null; finishedAt?: string | null },
+  today = new Date().toISOString().slice(0, 10)
+): { startedAt: string | null; finishedAt: string | null } {
+  let startedAt = requested.reqStartedAt ? requested.reqStartedAt : (existing.startedAt ?? null);
+  let finishedAt = requested.reqFinishedAt ? requested.reqFinishedAt : (existing.finishedAt ?? null);
+
+  if (status === "reading") {
+    if (!startedAt) startedAt = today;
+  } else if (status === "read") {
+    if (!startedAt) startedAt = existing.startedAt ?? today;
+    if (!finishedAt) finishedAt = today;
+  }
+
+  return { startedAt, finishedAt };
+}
+

@@ -10,7 +10,7 @@ import { cacheCover } from "@/lib/covers";
 import { createInvitationToken, hashToken } from "@/lib/invitations";
 import { isbn10To13, validateIsbn } from "@/lib/isbn";
 import { normalizeDate } from "@/lib/metadata";
-import { normalizeRating } from "@/lib/reading";
+import { computeReadingDates, normalizeRating } from "@/lib/reading";
 import { requireUser } from "@/lib/session";
 
 const statusSchema = z.enum(["want_to_read", "reading", "read", "paused", "dnf"]);
@@ -95,11 +95,22 @@ export async function updateReadingState(userBookId: string, formData: FormData)
   const rawRating = String(formData.get("rating") ?? "");
   const rating = rawRating ? normalizeRating(Number(rawRating)) : null;
   const review = String(formData.get("review") ?? "").trim() || null;
-  const today = new Date().toISOString().slice(0, 10);
+
+  const [existing] = await db.select({ startedAt: userBooks.startedAt, finishedAt: userBooks.finishedAt })
+    .from(userBooks).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id))).limit(1);
+  if (!existing) throw new Error("Book not found");
+
+  const reqStartedAt = formData.get("startedAt") ? String(formData.get("startedAt")).trim() : null;
+  const reqFinishedAt = formData.get("finishedAt") ? String(formData.get("finishedAt")).trim() : null;
+
+  const { startedAt, finishedAt } = computeReadingDates(
+    status,
+    { reqStartedAt, reqFinishedAt },
+    existing
+  );
+
   await db.update(userBooks).set({
-    status, rating, review, updatedAt: new Date(),
-    ...(status === "reading" ? { startedAt: String(formData.get("startedAt") || today) } : {}),
-    ...(status === "read" ? { finishedAt: String(formData.get("finishedAt") || today) } : {}),
+    status, rating, review, startedAt, finishedAt, updatedAt: new Date(),
   }).where(and(eq(userBooks.id, userBookId), eq(userBooks.userId, owner.id)));
   revalidatePath("/library"); revalidatePath(`/library/${userBookId}`);
 }
