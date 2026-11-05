@@ -15,8 +15,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV BETTER_AUTH_SECRET=build-time-placeholder-only-0000000000000000
-ENV BETTER_AUTH_URL=http://localhost:9006
 RUN --mount=type=cache,id=nextjs,target=/app/.next/cache pnpm build
 RUN pnpm exec esbuild scripts/migrate.ts --bundle --platform=node --format=esm --target=node24 --external:pg-native --banner:js="import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" --outfile=dist/migrate.mjs
 

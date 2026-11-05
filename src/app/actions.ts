@@ -5,9 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { authors, bookAuthors, bookGenres, books, genres, invitations, listEntries, lists, progressLogs, readingGoals, userBooks } from "@/db/schema";
+import { authors, bookAuthors, bookGenres, books, genres, listEntries, lists, progressLogs, readingGoals, userBooks } from "@/db/schema";
 import { cacheCover } from "@/lib/covers";
-import { createInvitationToken, hashToken } from "@/lib/invitations";
 import { isbn10To13, validateIsbn } from "@/lib/isbn";
 import { normalizeDate } from "@/lib/metadata";
 import { computeReadingDates, normalizeRating } from "@/lib/reading";
@@ -181,13 +180,4 @@ export async function addBookToList(userBookId: string, formData: FormData) {
   if (!ownedList || !ownedBook) throw new Error("List or book not found.");
   await db.insert(listEntries).values({ listId, userBookId }).onConflictDoNothing();
   revalidatePath("/lists"); revalidatePath(`/lists/${listId}`); revalidatePath(`/library/${userBookId}`);
-}
-
-export async function createInvitation(formData: FormData) {
-  const owner = await requireUser();
-  if (owner.role !== "admin") throw new Error("Administrator access required.");
-  const email = z.string().email().parse(formData.get("email")).toLowerCase();
-  const token = createInvitationToken();
-  await db.insert(invitations).values({ email, tokenHash: hashToken(token), createdBy: owner.id, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) });
-  redirect(`/admin?invitation=${encodeURIComponent(token)}`);
 }

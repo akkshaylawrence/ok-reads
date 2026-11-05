@@ -1,11 +1,10 @@
 import { lookupBookMetadata } from "@/lib/metadata";
-import { getSession } from "@/lib/session";
+import { getUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ isbn: string }> }) {
-
-  if (!await getSession()) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (!await getUser()) return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const { isbn } = await params;
     const metadata = await lookupBookMetadata(isbn);

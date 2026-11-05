@@ -3,19 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Plus } from "lucide-react";
-import { useSignOut } from "@/hooks/use-auth-mutations";
+import { SIGN_OUT_PATH } from "@salt/sso";
 import { Brand } from "./brand";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 
-export function AppNav({ name, isAdmin }: { name: string; isAdmin: boolean }) {
+export function AppNav({ name }: { name: string }) {
   const pathname = usePathname();
-  const signOutMutation = useSignOut();
   const links = [
     { href: "/library", label: "Library" },
     { href: "/lists", label: "Lists" },
     { href: "/profile", label: "Profile" },
-    ...(isAdmin ? [{ href: "/admin", label: "Admin" }] : [])
   ];
 
   return (
@@ -34,8 +32,8 @@ export function AppNav({ name, isAdmin }: { name: string; isAdmin: boolean }) {
           <Button asChild size="sm">
             <Link href="/library/new"><Plus className="size-4" /> Add book</Link>
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => signOutMutation.mutate()} disabled={signOutMutation.isPending} aria-label="Sign out">
-            <LogOut className="size-4" />
+          <Button asChild variant="ghost" size="icon">
+            <a href={SIGN_OUT_PATH} aria-label="Sign out"><LogOut className="size-4" /></a>
           </Button>
         </div>
       </div>
