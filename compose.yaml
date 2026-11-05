@@ -22,12 +22,10 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${OKREADS_PORT:-9006}:3000"
+      - "127.0.0.1:9006:3000"
     environment:
       DATABASE_URL: postgresql://okreads:${POSTGRES_PASSWORD:-okreads-local-only}@db:5432/okreads
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET to at least 32 random characters}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:9006}
-      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      SALT_SSO_GATE: ${SALT_SSO_GATE:?Set SALT_SSO_GATE to the salt-sso Caddy gate secret}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       MEDIA_ROOT: /app/media
     volumes:
