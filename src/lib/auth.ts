@@ -17,6 +17,7 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins,
+  session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
   emailAndPassword: { enabled: true, minPasswordLength: 10, maxPasswordLength: 128 },
   user: {
     additionalFields: {
