@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.6.25",
+    "@salt/sso": "file:vendor/salt-sso-0.1.0.tgz",
     "@tanstack/react-query": "^5.101.4",
     "better-auth": "1.6.25",
     "class-variance-authority": "0.7.1",
