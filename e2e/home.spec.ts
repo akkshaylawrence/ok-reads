@@ -1,16 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { e2eUser } from "../playwright.config";
 
-test("landing page presents the product and primary action", async ({ page }) => {
-  await page.goto("/");
+test("anonymous visitors see the landing page with sign-in links to the library", async ({ browser }) => {
+  const context = await browser.newContext({ extraHTTPHeaders: {} });
+  const page = await context.newPage();
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: /quieter place/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /open your library/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute("href", "/library");
+  await expect(page.getByRole("link", { name: /sign in to your library/i })).toHaveAttribute("href", "/library");
+  const overflows = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(overflows, "landing page has no horizontal overflow").toBe(false);
+  await context.close();
 });
 
-test("landing page has no horizontal overflow", async ({ page }) => {
+test("signed-in readers opening the site land in their library", async ({ page }) => {
   await page.goto("/");
-  const overflows = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  expect(overflows).toBe(false);
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.locator("header")).toContainText(e2eUser.name);
 });
 
 test("SSO headers sign the reader in", async ({ page }) => {

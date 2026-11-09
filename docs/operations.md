@@ -13,6 +13,8 @@ The application runs as a non-root user, applies versioned Drizzle migrations be
 
 Compose publishes the app on `127.0.0.1:9006` only. Route all traffic through salt-sso's Caddy, which runs Authentik `forward_auth` and adds the identity and gate headers. Do not point a tunnel or LAN client at port 9006 directly: those requests carry no gate secret and get the sign-in page. Keep PostgreSQL private to the Compose network.
 
+The landing page at `/` and the static files under `/_next/static/` are public. Caddy checks `/` with Authentik without requiring sign-in, so the app can send signed-in readers straight to `/library`. Every other path requires sign-in.
+
 Sign-out goes to `/outpost.goauthentik.io/sign_out`, which Caddy hands to the Authentik outpost.
 
 ## Backup
