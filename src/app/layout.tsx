@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import { Toaster } from "sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import "./globals.css";
@@ -12,12 +10,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en">
+      <head>
+        <link rel="stylesheet" href="https://saltlab.dev/fonts/obel-mono.css" />
+      </head>
       <body className="antialiased">
         <QueryProvider>
           {children}
         </QueryProvider>
-        <Toaster richColors position="bottom-right" />
+        <Toaster richColors position="bottom-right" style={{ fontFamily: "var(--font-sans)" }} />
       </body>
     </html>
   );

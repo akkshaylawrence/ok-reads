@@ -17,8 +17,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
+  --font-sans: "Obel Mono", ui-monospace, monospace;
+  --font-mono: "Obel Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) * .75);
   --radius-md: calc(var(--radius) * .875);
   --radius-lg: var(--radius);
@@ -47,7 +47,7 @@
 
 * { border-color: var(--border); }
 html { scroll-behavior: smooth; }
-body { min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--font-geist-sans), sans-serif; }
+body { min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
 ::selection { background: oklch(0.78 0.08 146 / .45); }
 
 .paper-grid {
