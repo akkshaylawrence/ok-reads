@@ -17,8 +17,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: "Geist Mono", ui-monospace, monospace;
-  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-sans: var(--salt-font, ui-monospace, monospace);
+  --font-mono: var(--salt-font, ui-monospace, monospace);
   --radius-sm: calc(var(--radius) * .75);
   --radius-md: calc(var(--radius) * .875);
   --radius-lg: var(--radius);

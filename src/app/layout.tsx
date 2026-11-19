@@ -12,7 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <head>
-        <link rel="stylesheet" href="https://saltlab.dev/fonts/geist-mono.css" />
+        <link rel="stylesheet" href="https://saltlab.dev/fonts/salt.css" />
       </head>
       <body className="antialiased">
         <QueryProvider>
