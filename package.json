@@ -20,12 +20,12 @@
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
-    "@salt/sso": "file:vendor/salt-sso-0.1.0.tgz",
     "@tanstack/react-query": "^5.101.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "dotenv": "17.4.2",
     "drizzle-orm": "0.45.2",
+    "jose": "6.3.1",
     "lucide-react": "1.28.0",
     "next": "^16.2.12",
     "pg": "8.22.0",

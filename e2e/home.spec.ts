@@ -20,17 +20,17 @@ test("signed-in readers opening the site land in their library", async ({ page }
   await expect(page.locator("header")).toContainText(e2eUser.name);
 });
 
-test("SSO headers sign the reader in", async ({ page }) => {
+test("a Cloudflare Access token signs the reader in", async ({ page }) => {
   await page.goto("/library");
-  await expect(page.getByRole("link", { name: "Sign out" })).toHaveAttribute("href", "/outpost.goauthentik.io/sign_out");
+  await expect(page.getByRole("link", { name: "Sign out" })).toHaveAttribute("href", "/cdn-cgi/access/logout");
   await expect(page.locator("header")).toContainText(e2eUser.name);
 });
 
-test("requests without SSO headers get the sign-in page", async ({ browser }) => {
+test("requests without an Access token get the sign-in page", async ({ browser }) => {
   const context = await browser.newContext({ extraHTTPHeaders: {} });
   const page = await context.newPage();
   const response = await page.goto("/library");
   expect(response?.status()).toBe(401);
-  await expect(page.getByRole("heading", { name: "Sign in through salt SSO" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in through Cloudflare Access" })).toBeVisible();
   await context.close();
 });

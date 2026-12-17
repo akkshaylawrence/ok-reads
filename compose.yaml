@@ -31,7 +31,8 @@ services:
     environment:
       TZ: Asia/Kolkata
       DATABASE_URL: postgresql://okreads:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/okreads
-      SALT_SSO_GATE: ${SALT_SSO_GATE:?Set SALT_SSO_GATE to the salt-sso Caddy gate secret}
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:?Set CF_ACCESS_TEAM_DOMAIN, e.g. https://your-team.cloudflareaccess.com}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:?Set CF_ACCESS_AUD to the Access application audience tag}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       MEDIA_ROOT: /app/media
     volumes:

@@ -2,27 +2,22 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { unauthorized } from "next/navigation";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { getIdentity, hasGroup, type HeaderSource, type Identity } from "@salt/sso";
 import { db } from "@/db";
 import { user } from "@/db/schema";
-import { ssoGateSecret } from "./sso-gate";
+import { ACCESS_TOKEN_HEADER, accessConfig, verifyAccessToken, type Identity } from "./cloudflare-access";
 
-export const ADMIN_GROUP = "ok-reads-admins";
+export type AppUser = { id: string; name: string; email: string };
 
-export type Role = "admin" | "member";
-export type AppUser = { id: string; name: string; email: string; role: Role };
-
-type UserRow = { id: string; name: string; email: string };
 const columns = { id: user.id, name: user.name, email: user.email };
 
-async function findBySub(sub: string): Promise<UserRow | undefined> {
+async function findBySub(sub: string): Promise<AppUser | undefined> {
   const [row] = await db.select(columns).from(user).where(eq(user.ssoSub, sub)).limit(1);
   return row;
 }
 
-// One-time link for accounts created before SSO. Only unlinked rows qualify, so
-// a second Authentik account with a reused email cannot take over this one.
-async function linkByEmail(identity: Identity): Promise<UserRow | undefined> {
+// One-time link for accounts with no Access identity yet. Only unlinked rows
+// qualify, so a second Access identity with a reused email cannot take over this one.
+async function linkByEmail(identity: Identity): Promise<AppUser | undefined> {
   const [row] = await db.update(user)
     .set({ ssoSub: identity.sub, updatedAt: new Date() })
     .where(and(sql`lower(${user.email}) = ${identity.email}`, isNull(user.ssoSub)))
@@ -32,18 +27,19 @@ async function linkByEmail(identity: Identity): Promise<UserRow | undefined> {
 
 // A concurrent first request may win the insert; DO NOTHING lets the loser
 // fall through to re-reading the winner's row.
-async function insertUser(identity: Identity): Promise<UserRow | undefined> {
+async function insertUser(identity: Identity): Promise<AppUser | undefined> {
   const [row] = await db.insert(user)
-    .values({ id: crypto.randomUUID(), name: identity.name, email: identity.email, ssoSub: identity.sub })
+    .values({ id: crypto.randomUUID(), name: identity.email.split("@")[0], email: identity.email, ssoSub: identity.sub })
     .onConflictDoNothing()
     .returning(columns);
   return row;
 }
 
-async function syncProfile(row: UserRow, identity: Identity): Promise<UserRow> {
-  if (row.name === identity.name && row.email === identity.email) return row;
+// Access tokens carry no display name, so only the email follows the identity.
+async function syncEmail(row: AppUser, identity: Identity): Promise<AppUser> {
+  if (row.email === identity.email) return row;
   const [synced] = await db.update(user)
-    .set({ name: identity.name, email: identity.email, updatedAt: new Date() })
+    .set({ email: identity.email, updatedAt: new Date() })
     .where(eq(user.id, row.id))
     .returning(columns);
   return synced;
@@ -55,16 +51,13 @@ export async function resolveUser(identity: Identity): Promise<AppUser> {
     ?? await insertUser(identity)
     ?? await findBySub(identity.sub);
   if (!row) throw new Error(`${identity.email} already belongs to an account linked to a different SSO user.`);
-  const synced = await syncProfile(row, identity);
-  return { ...synced, role: hasGroup(identity, ADMIN_GROUP) ? "admin" : "member" };
+  return syncEmail(row, identity);
 }
 
-export async function userFromHeaders(source: HeaderSource, gateSecret: string): Promise<AppUser | null> {
-  const identity = getIdentity(source, gateSecret);
+export const getUser = cache(async () => {
+  const identity = await verifyAccessToken((await headers()).get(ACCESS_TOKEN_HEADER), accessConfig());
   return identity ? resolveUser(identity) : null;
-}
-
-export const getUser = cache(async () => userFromHeaders(await headers(), ssoGateSecret()));
+});
 
 export async function requireUser(): Promise<AppUser> {
   const current = await getUser();

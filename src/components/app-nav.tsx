@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Plus } from "lucide-react";
-import { SIGN_OUT_PATH } from "@salt/sso";
 import { Brand } from "./brand";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
@@ -33,7 +32,7 @@ export function AppNav({ name }: { name: string }) {
             <Link href="/library/new"><Plus className="size-4" /> Add book</Link>
           </Button>
           <Button asChild variant="ghost" size="icon">
-            <a href={SIGN_OUT_PATH} aria-label="Sign out"><LogOut className="size-4" /></a>
+            <a href="/cdn-cgi/access/logout" aria-label="Sign out"><LogOut className="size-4" /></a>
           </Button>
         </div>
       </div>

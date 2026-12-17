@@ -3,19 +3,21 @@
 ## Production setup
 
 1. Copy `.env.example` to `.env`.
-2. Set `POSTGRES_PASSWORD` and `SALT_SSO_GATE`, the gate secret that salt-sso's Caddy adds to authenticated requests. The web container exits at startup without it.
+2. Set `POSTGRES_PASSWORD`, `CF_ACCESS_TEAM_DOMAIN` (for example `https://your-team.cloudflareaccess.com`), and `CF_ACCESS_AUD`, the audience tag on the application's Overview tab in Cloudflare Zero Trust. The web container exits at startup without them.
 3. Start with `docker compose up -d --build`.
-4. Wait for `docker compose ps` to report both services healthy, then open the app through its salt SSO hostname. Add administrators to the Authentik group `ok-reads-admins`.
+4. Wait for `docker compose ps` to report both services healthy, then open the app through its public hostname.
 
 The application runs as a non-root user, applies versioned Drizzle migrations before startup, writes structured lifecycle/health errors to stdout, and stores downloaded covers in the `media_data` volume.
 
 ## Reverse proxy and TLS
 
-Compose publishes the app on `127.0.0.1:9006` only. Route all traffic through salt-sso's Caddy, which runs Authentik `forward_auth` and adds the identity and gate headers. Do not point a tunnel or LAN client at port 9006 directly: those requests carry no gate secret and get the sign-in page. Keep PostgreSQL private to the Compose network.
+Compose publishes the app on `127.0.0.1:9006` only. Point a Cloudflare Tunnel public hostname at `http://localhost:9006`, and protect that hostname with a self-hosted Access application whose policy lists who may read. Keep PostgreSQL private to the Compose network.
 
-The landing page at `/` and the static files under `/_next/static/` are public. Caddy checks `/` with Authentik without requiring sign-in, so the app can send signed-in readers straight to `/library`. Every other path requires sign-in.
+The app trusts only requests that carry a valid Access token for its audience tag. A request that skips Access, such as a LAN client or a tunnel route without an Access application, gets the sign-in page.
 
-Sign-out goes to `/outpost.goauthentik.io/sign_out`, which Caddy hands to the Authentik outpost.
+With the whole hostname behind Access, visitors see the Cloudflare sign-in before the landing page. Signed-in readers who open `/` go straight to `/library`.
+
+Sign-out goes to `/cdn-cgi/access/logout`, which Cloudflare handles.
 
 ## Backup
 
@@ -42,4 +44,4 @@ docker run --rm -v ok-reads_media_data:/target -v "$PWD/backups/2026-08-03:/back
 docker compose up -d --build web
 ```
 
-Verify `/api/health`, open the app through salt SSO, compare the library count with the source deployment, and open at least one locally cached cover. The CSV export at `/api/export` is useful for human-readable verification but is not a complete backup.
+Verify `/api/health`, open the app through its public hostname, compare the library count with the source deployment, and open at least one locally cached cover. The CSV export at `/api/export` is useful for human-readable verification but is not a complete backup.

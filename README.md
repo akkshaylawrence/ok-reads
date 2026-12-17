@@ -13,16 +13,11 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Ok Reads has no login of its own. Caddy authenticates each request against Authentik (salt-sso) and forwards the user as `X-Authentik-*` headers plus the `X-Salt-SSO-Gate` secret. The app trusts those headers only when the gate matches `SALT_SSO_GATE`. Members of the Authentik group `ok-reads-admins` are administrators; everyone else is a member.
+Ok Reads has no login of its own. Cloudflare Access signs readers in and sends each request with a signed `Cf-Access-Jwt-Assertion` token. The app verifies the token against your team's public keys and the application's audience tag (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`), then reads the reader's email from it.
 
-On a user's first request, the app links an existing account with the same email, or creates a new one.
+On a reader's first request, the app links an existing account with the same email, or creates a new one.
 
-To use the app locally without Caddy, send the headers yourself:
-
-```sh
-curl -H "X-Salt-SSO-Gate: $SALT_SSO_GATE" -H "X-Authentik-Uid: dev" -H "X-Authentik-Email: dev@example.com" \
-  -H "X-Authentik-Username: dev" -H "X-Authentik-Name: Dev" http://localhost:9006/library
-```
+Locally, `pnpm test:e2e` runs the app against a stand-in key server and signs its own tokens with `e2e/access-key.json`, a key used only by tests.
 
 ## Useful commands
 

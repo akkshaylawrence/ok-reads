@@ -1,7 +1,7 @@
-import { ssoGateSecret } from "./lib/sso-gate";
+import { accessConfig } from "./lib/cloudflare-access";
 
 try {
-  ssoGateSecret();
+  accessConfig();
 } catch (error) {
   // Next logs a failed register() and keeps serving 500s; exit so the container restarts visibly.
   console.error(error instanceof Error ? error.message : error);
