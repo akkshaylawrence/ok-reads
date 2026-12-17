@@ -1,14 +1,18 @@
+name: ok-reads
+
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:18.4-alpine
     restart: unless-stopped
     environment:
+      TZ: Asia/Kolkata
       POSTGRES_DB: okreads
       POSTGRES_USER: okreads
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-okreads-local-only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       # PostgreSQL 18 stores data under a major-version subdirectory here.
       - postgres_data:/var/lib/postgresql
+    mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U okreads -d okreads"]
       interval: 10s
@@ -17,6 +21,7 @@ services:
 
   web:
     build: .
+    image: ok-reads-web:local
     restart: unless-stopped
     depends_on:
       db:
@@ -24,12 +29,14 @@ services:
     ports:
       - "127.0.0.1:9006:3000"
     environment:
-      DATABASE_URL: postgresql://okreads:${POSTGRES_PASSWORD:-okreads-local-only}@db:5432/okreads
+      TZ: Asia/Kolkata
+      DATABASE_URL: postgresql://okreads:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/okreads
       SALT_SSO_GATE: ${SALT_SSO_GATE:?Set SALT_SSO_GATE to the salt-sso Caddy gate secret}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       MEDIA_ROOT: /app/media
     volumes:
       - media_data:/app/media
+    mem_limit: 512m
 
 volumes:
   postgres_data:
